@@ -11,10 +11,6 @@ namespace PieceManager {
 	extern uint64_t piece_move(Chessboard& board, int piece, uint32_t idx);
 
 	extern uint32_t special_piece_move(Chessboard& board, int piece, uint32_t idx);
-
-	extern bool isAttacked(Chessboard& board, uint32_t idx);
-
-	extern bool isKingAttacked(Chessboard& board, bool isWhite);
 }
 
 namespace PieceManager {
@@ -151,10 +147,10 @@ namespace PieceManager {
 
 	template <int PieceA, int PieceB>
 	_Inline bool _Has_two_piece(Chessboard& board, uint64_t mask) {
-		if constexpr (PieceA < 0) {
-			mask &= board.blackMask;
-		} else {
+		if constexpr (is_white_team(PieceA)) {
 			mask &= board.whiteMask;
+		} else {
+			mask &= board.blackMask;
 		}
 
 		while (mask != 0) {
@@ -173,10 +169,10 @@ namespace PieceManager {
 
 	template <int Piece>
 	_Inline bool _Has_piece(Chessboard& board, uint64_t mask) {
-		if constexpr (Piece < 0) {
-			mask &= board.blackMask;
-		} else {
+		if constexpr (is_white_team(Piece)) {
 			mask &= board.whiteMask;
+		} else {
+			mask &= board.blackMask;
 		}
 
 		while (mask != 0) {
@@ -195,10 +191,10 @@ namespace PieceManager {
 	template <int Piece>
 	_Inline uint32_t _Get_first(Chessboard& board) {
 		uint64_t mask;
-		if constexpr (Piece < 0) {
-			mask = board.blackMask;
-		} else {
+		if constexpr (is_white_team(Piece)) {
 			mask = board.whiteMask;
+		} else {
+			mask = board.blackMask;
 		}
 
 		while (mask != 0) {
@@ -215,7 +211,7 @@ namespace PieceManager {
 	}
 
 	template <bool White>
-	_Inline bool _Is_attacked(Chessboard& board, uint32_t idx) {
+	_ForceInline bool _Is_attacked(Chessboard& board, uint32_t idx) {
 		uint64_t pieceMask = board.pieceMask;
 
 		if constexpr (White) {
@@ -279,30 +275,23 @@ namespace PieceManager {
 
 	template <bool White>
 	_Inline bool _Is_king_attacked(Chessboard& board) {
-		uint32_t idx;
-
 		// Find the king
-		if constexpr (White) {
-			idx = _Get_first<Pieces::W_KING>(board);
-		} else {
-			idx = _Get_first<Pieces::B_KING>(board);
-		}
-
+		uint32_t idx = _Get_first<White ? Pieces::W_KING : Pieces::B_KING>(board);
 		return idx != -1 && _Is_attacked<White>(board, idx);
 	}
 
 	template <bool White>
-	_ForceInline uint64_t _Get_attack_square(Chessboard& a_board) {
+	_ForceInline uint64_t _Get_attack_square(Chessboard& board) {
 		uint32_t idx;
 		uint64_t mask;
 
 		// Find the king
 		if constexpr (White) {
-			idx = _Get_first<Pieces::W_KING>(a_board);
-			mask = a_board.whiteMask;
+			idx = _Get_first<Pieces::W_KING>(board);
+			mask = board.whiteMask;
 		} else {
-			idx = _Get_first<Pieces::B_KING>(a_board);
-			mask = a_board.blackMask;
+			idx = _Get_first<Pieces::B_KING>(board);
+			mask = board.blackMask;
 		}
 
 		// Add the kings position

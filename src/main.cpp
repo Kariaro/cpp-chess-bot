@@ -17,12 +17,18 @@ int main(int argc, char** argv) {
 	//Codec::FEN::import_fen(board, "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 0");
 
 	// 872389934
-	manager.process_command("position fen r2qkb1r/1Q3pp1/pN1p3p/3P1P2/3pP3/4n3/PP4PP/1R3RK1 b - - 0 0");
+	//manager.process_command("position fen r2qkb1r/1Q3pp1/pN1p3p/3P1P2/3pP3/4n3/PP4PP/1R3RK1 b - - 0 0");
 	//manager.process_command("position fen rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 0");
-	manager.process_command("go perft 6");
+	//manager.process_command("go perft 6");
+	//manager.process_command("go perft 6");
 
+	// rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 0
 	// stockfish   : 222400965 moves/sec
 	// hardcodedbot:  14399941 moves/sec
+
+	// r2qkb1r/1Q3pp1/pN1p3p/3P1P2/3pP3/4n3/PP4PP/1R3RK1 b - - 0 0
+	// stockfish   : 201942114 moves/sec
+	// hardcodedbot:  24176196 moves/sec (2022-03-19)
 
 	// This will read from cin and only exit when the 'quit' command is called
 	manager.run();

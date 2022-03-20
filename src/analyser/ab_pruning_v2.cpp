@@ -3,61 +3,64 @@
 constexpr double NEGATIVE_INFINITY = -1000000000.0;
 constexpr double POSITIVE_INFINITY =  1000000000.0;
 constexpr double MATE_MULTIPLIER   = 10000;
-constexpr int QUIESCE_DEPTH = 6;
 
 #define max(a, b) (a > b ? a : b)
 #define min(a, b) (a < b ? a : b)
 
-int an_get_material(Chessboard& a_board) {
-	uint64_t mask = a_board.pieceMask;
+int an_get_material(Chessboard& board) {
+	uint64_t mask = board.pieceMask;
 	int material = 0;
 
-	if (Board::hasFlags(a_board, CastlingFlags::BLACK_CASTLE_K)) material -= 30;
-	if (Board::hasFlags(a_board, CastlingFlags::BLACK_CASTLE_Q)) material -= 30;
-	if (Board::hasFlags(a_board, CastlingFlags::WHITE_CASTLE_K)) material += 30;
-	if (Board::hasFlags(a_board, CastlingFlags::WHITE_CASTLE_Q)) material += 30;
+	if (Board::hasFlags(board, CastlingFlags::BLACK_CASTLE_K)) material -= 30;
+	if (Board::hasFlags(board, CastlingFlags::BLACK_CASTLE_Q)) material -= 30;
+	if (Board::hasFlags(board, CastlingFlags::WHITE_CASTLE_K)) material += 30;
+	if (Board::hasFlags(board, CastlingFlags::WHITE_CASTLE_Q)) material += 30;
 
 	while (mask != 0) {
 		uint64_t pick = Utils::lowestOneBit(mask);
 		mask &= ~pick;
 		uint32_t idx = (uint32_t)Utils::numberOfTrailingZeros(pick);
-		int pic = a_board.pieces[idx];
-		int val = Serial::get_piece_value(pic);
+		int piece = board.pieces[idx];
+		int val = Serial::get_piece_value(piece);
 
-		if (pic == Pieces::W_PAWN) val += (idx >> 3) * 10;
-		if (pic == Pieces::B_PAWN) val -= (8 - (idx >> 3)) * 10;
+		//if (piece == Pieces::W_PAWN) val += (idx >> 3) * 10;
+		//if (piece == Pieces::B_PAWN) val -= (8 - (idx >> 3)) * 10;
+		
+		//val += (piece == Pieces::W_PAWN) * (((idx >> 3)    ) * 10);
+		//val += (piece == Pieces::B_PAWN) * (((idx >> 3) - 8) * 10);
+
+		val += ((piece & 0b111) == Pieces::PAWN) * (((idx >> 3) - (piece & PIECE_TEAM_MASK)) * 10);
 		material += val;
 	}
 
 	return material;
 }
 
-int an_non_developing(Chessboard& a_board) {
+int an_non_developing(Chessboard& board) {
 	int result = 0;
-	if (a_board.pieces[1] == Pieces::W_KNIGHT) result -= 10;
-	if (a_board.pieces[2] == Pieces::W_BISHOP) result -= 10;
-	if (a_board.pieces[5] == Pieces::W_BISHOP) result -= 10;
-	if (a_board.pieces[6] == Pieces::W_KNIGHT) result -= 10;
-	if (a_board.pieces[11] == Pieces::W_PAWN) result -= 11;
-	if (a_board.pieces[12] == Pieces::W_PAWN) result -= 11;
-	if (a_board.pieces[4] == Pieces::W_KING) result -= 8;
+	if (board.pieces[1] == Pieces::W_KNIGHT) result -= 10;
+	if (board.pieces[2] == Pieces::W_BISHOP) result -= 10;
+	if (board.pieces[5] == Pieces::W_BISHOP) result -= 10;
+	if (board.pieces[6] == Pieces::W_KNIGHT) result -= 10;
+	if (board.pieces[11] == Pieces::W_PAWN) result -= 11;
+	if (board.pieces[12] == Pieces::W_PAWN) result -= 11;
+	if (board.pieces[4] == Pieces::W_KING) result -= 8;
 
-	if (a_board.pieces[57] == Pieces::B_KNIGHT) result += 10;
-	if (a_board.pieces[58] == Pieces::B_BISHOP) result += 10;
-	if (a_board.pieces[61] == Pieces::B_BISHOP) result += 10;
-	if (a_board.pieces[62] == Pieces::B_KNIGHT) result += 10;
-	if (a_board.pieces[51] == Pieces::B_PAWN) result += 11;
-	if (a_board.pieces[52] == Pieces::B_PAWN) result += 11;
-	if (a_board.pieces[60] == Pieces::B_KING) result += 8;
+	if (board.pieces[57] == Pieces::B_KNIGHT) result += 10;
+	if (board.pieces[58] == Pieces::B_BISHOP) result += 10;
+	if (board.pieces[61] == Pieces::B_BISHOP) result += 10;
+	if (board.pieces[62] == Pieces::B_KNIGHT) result += 10;
+	if (board.pieces[51] == Pieces::B_PAWN) result += 11;
+	if (board.pieces[52] == Pieces::B_PAWN) result += 11;
+	if (board.pieces[60] == Pieces::B_KING) result += 8;
 
 	return result * 3;
 }
 
-int an_un_developing(Chessboard& a_board, const Move a_move) {
-	uint8_t a_move_from = get_move_from(a_move);
-	uint8_t a_move_to = get_move_to(a_move);
-	int id = a_board.pieces[a_move_from];
-	int move_to = a_move_to;
+int an_un_developing(Chessboard& board, const Move m) {
+	uint8_t move_from = get_move_from(m);
+	uint8_t move_to = get_move_to(m);
+	int id = board.pieces[move_from];
 	int result = 0;
 
 	switch (id) {
@@ -99,9 +102,9 @@ void an_update_moves(const Move move, BranchResult& result, BranchResult& branch
 	memcpy(result.m_moves + 1, branch.m_moves, sizeof(Move) * branch.m_num_moves);
 }
 
-template<bool White>
-double an_quiesce(Chessboard& a_parent, const Move lastMove, int depth, double alpha, double beta) {
-	double evaluation = an_get_advanced_material(a_parent, lastMove);
+template <bool White>
+double ABPruningV2::an_quiesce(Chessboard& parent, const Move lastMove, int depth, double alpha, double beta) {
+	double evaluation = an_get_advanced_material(parent, lastMove);
 	if (depth == 0) {
 		return evaluation;
 	}
@@ -124,14 +127,15 @@ double an_quiesce(Chessboard& a_parent, const Move lastMove, int depth, double a
 		}
 	}
 	
-	Chessboard board = a_parent;
-	std::vector<Move> moves;// = Generator::generate_valid_quiesce_moves(board);
-	moves.reserve(96);
-	Generator::_Generate_valid_quiesce_moves<White>(moves, board);
+	Chessboard board = parent;
+	//Move moves[MAX_MOVES];
+	Move* first = m_quiesce[depth];
+	Move* last = Generator::_Generate_valid_quiesce_moves<White>(board, first);
 
 	double value = evaluation;
-	for (Move move : moves) {
-		if (!Generator::playMove(board, move)) {
+	for (; first < last; first++) {
+		Move move = *first;
+		if (!Generator::play_move(board, move)) {
 			// This should never happen
 			continue;
 		}
@@ -157,7 +161,7 @@ double an_quiesce(Chessboard& a_parent, const Move lastMove, int depth, double a
 			}
 		}
 		
-		board = a_parent;
+		board = parent;
 	}
 	
 	return value;
@@ -182,12 +186,12 @@ uint64_t an_total_nodes;
 uint64_t an_nodes;
 
 template <bool White>
-BranchResult ABPruningV2::analyse_branches(Chessboard& a_parent, const Move lastMove, int depth, double alpha, double beta) {
+BranchResult ABPruningV2::analyse_branches(Chessboard& parent, const Move lastMove, int depth, double alpha, double beta) {
 	an_total_nodes++;
 	an_nodes++;
 	// Branch zero should always evaluate
 	if (depth == 0) {
-		return BranchResult{ an_quiesce<White>(a_parent, lastMove, QUIESCE_DEPTH, alpha, beta) };
+		return BranchResult{ an_quiesce<White>(parent, lastMove, QUIESCE_DEPTH, alpha, beta) };
 	}
 
 	if (should_stop()) {
@@ -195,25 +199,41 @@ BranchResult ABPruningV2::analyse_branches(Chessboard& a_parent, const Move last
 	}
 	
 	// Default state of the board
-	Chessboard board = a_parent;
-	//std::vector<Move> moves = Generator::generate_valid_moves(board);
-	std::vector<Move> moves;
-	moves.reserve(96);
-	Generator::_Generate_valid_moves<White>(moves, board);
+	Chessboard board = parent;
+	//Move moves[MAX_MOVES];
+	Move* first = m_moves[depth];
+	Move* last = Generator::_Generate_valid_moves<White>(board, first);
+
 	double value;
 	
 	BranchResult result{};
 	
 	int countMoves = 0;
 	value = (MATE_MULTIPLIER * (depth + 1)) * (White ? -1 : 1);
-	for (Move move : moves) {
-		if (!Generator::playMove(board, move)) {
+	for (; first < last; first++) {
+		Move move = *first;
+		if (!Generator::play_move(board, move)) {
 			continue;
 		}
 		
 		countMoves++;
+
+		//uint64_t an_st = an_nodes;
 		
 		BranchResult scannedResult = analyse_branches<!White>(board, move, depth - 1, alpha, beta);
+
+		/*
+		an_st = an_nodes - an_st;
+
+		if (get_move_from(lastMove) == get_square("b1") && get_move_to(lastMove) == get_square("c3") && depth == 2) {
+			printf("%s: %lld, %.4f %.4f %.4f\n", Serial::get_move_string(move).c_str(), an_st, scannedResult.m_value, alpha, beta);
+		}
+
+		if (get_move_from(lastMove) == get_square("d7") && get_move_to(lastMove) == get_square("d5") && depth == 1) {
+			printf("  %s: %lld, %.4f %.4f %.4f\n", Serial::get_move_string(move).c_str(), an_st, scannedResult.m_value, alpha, beta);
+		}
+		*/
+
 		if constexpr (White) {
 			if (value < scannedResult.m_value) {
 				an_update_moves(move, result, scannedResult);
@@ -238,11 +258,11 @@ BranchResult ABPruningV2::analyse_branches(Chessboard& a_parent, const Move last
 			beta = beta < value ? beta : value;
 		}
 		
-		board = a_parent;
+		board = parent;
 	}
 
 	result.m_value = value;
-	board = a_parent;
+	board = parent;
 	
 	if (countMoves == 0) {
 		// There are no moves therefore stalemate
@@ -257,13 +277,16 @@ BranchResult ABPruningV2::analyse_branches(Chessboard& a_parent, const Move last
 		}
 	}
 
-	board = a_parent;
+	board = parent;
 	return result;
 }
 
 void an_evaluate(Chessboard& board, Scanner& scan) {
 	bool isWhite = Board::isWhite(board);
-	if (PieceManager::isKingAttacked(board, isWhite)) {
+	bool isKingAttacked = isWhite
+	    ? PieceManager::_Is_king_attacked<WHITE>(board)
+		: PieceManager::_Is_king_attacked<BLACK>(board);
+	if (isKingAttacked) {
 		double delta = isWhite ? -1 : 1;
 		scan.base += 10 * delta;
 		
@@ -281,23 +304,22 @@ void an_evaluate(Chessboard& board, Scanner& scan) {
 	if (board.lastCapture >= 50) {
 		// The game should end
 		scan.best = set_move_valid(scan.best, false);
-		// scan.best.valid = false;
 	}
 }
 
-Scanner ABPruningV2::analyse_branch_moves(Chessboard& a_parent, int depth) {
-	bool is_parent_white = Board::isWhite(a_parent);
+Scanner ABPruningV2::analyse_branch_moves(Chessboard& parent, int depth) {
+	bool is_parent_white = Board::isWhite(parent);
 
 	Scanner scan { };
 	scan.bestMaterial = is_parent_white ? NEGATIVE_INFINITY : POSITIVE_INFINITY;
-	scan.base = an_get_material(a_parent);
+	scan.base = an_get_material(parent);
 	//scan.best.valid = false;
 	scan.best = 0;
 	
-	Chessboard board = a_parent;
-	std::vector<Move> moves = Generator::generate_valid_moves(a_parent);
+	Chessboard board = parent;
+	std::vector<Move> moves = Generator::generate_valid_moves(parent);
 	for (Move move : moves) {
-		if (!Generator::playMove(board, move)) {
+		if (!Generator::play_move(board, move)) {
 			continue;
 		}
 
@@ -323,7 +345,7 @@ Scanner ABPruningV2::analyse_branch_moves(Chessboard& a_parent, int depth) {
 		double scannedResult = branchResult.m_value;
 		
 		{
-			fprintf(stderr, "move: %s (%.2f), [", Serial::get_move_string(move).c_str(), scannedResult / 100.0);
+			fprintf(stderr, "move: %s (%.2f), (%lld) [", Serial::get_move_string(move).c_str(), scannedResult / 100.0, an_nodes);
 
 			for (int i = 0; i < branchResult.m_num_moves; i++) {
 				if (i > 0) {
@@ -350,10 +372,10 @@ Scanner ABPruningV2::analyse_branch_moves(Chessboard& a_parent, int depth) {
 			}
 		}
 
-		board = a_parent;
+		board = parent;
 	}
 	
-	an_evaluate(a_parent, scan);
+	an_evaluate(parent, scan);
 	return scan;
 }
 
@@ -396,7 +418,7 @@ void ABPruningV2::thread_loop(ChessAnalysis* a_analysis) {
 	auto start_time = system_clock::now();
 	m_start_time = duration_cast<milliseconds>(start_time.time_since_epoch()).count();
 	m_max_time = a_analysis->m_max_time;
-	a_analysis->bestmove = 0; // { 0, 0, 0, false };
+	a_analysis->bestmove = 0;
 
 	Move best_move{};
 	int64_t total_time = 0;

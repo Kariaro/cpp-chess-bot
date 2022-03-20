@@ -136,86 +136,21 @@ inline uint64_t black_pawn_attack(uint32_t idx) {
 	return PrecomputedTable::PAWN_ATTACK_BLACK[idx];
 }
 
-template <int A, int B>
-bool _hasTwoPiece(Chessboard& board, uint64_t mask) {
-	if constexpr (A < 0) {
-		mask &= board.blackMask;
-	} else {
-		mask &= board.whiteMask;
-	}
-		
-	while (mask != 0) {
-		uint64_t pick = Utils::lowestOneBit(mask);
-		mask &= ~pick;
-		uint32_t idx = Utils::numberOfTrailingZeros(pick);
-		
-		int piece = board.pieces[idx];
-		if (piece == A || piece == B) {
-			return true;
-		}
-	}
-		
-	return false;
-}
-
-template <int A>
-bool _hasPiece(Chessboard& board, uint64_t mask) {
-	if constexpr (A < 0) {
-		mask &= board.blackMask;
-	} else {
-		mask &= board.whiteMask;
-	}
-	
-	while (mask != 0) {
-		uint64_t pick = Utils::lowestOneBit(mask);
-		mask &= ~pick;
-		uint32_t idx = Utils::numberOfTrailingZeros(pick);
-		
-		if (board.pieces[idx] == A) {
-			return true;
-		}
-	}
-	
-	return false;
-}
-
-template <int A>
-uint32_t _getFirst(Chessboard& board) {
-	uint64_t mask;
-	if constexpr (A < 0) {
-		mask = board.blackMask;
-	} else {
-		mask = board.whiteMask;
-	}
-	
-	while (mask != 0) {
-		uint64_t pick = Utils::lowestOneBit(mask);
-		mask &= ~pick;
-		uint32_t idx = Utils::numberOfTrailingZeros(pick);
-		
-		if (board.pieces[idx] == A) {
-			return idx;
-		}
-	}
-	
-	return -1;
-}
-
 namespace PieceManager {
 	uint64_t piece_move(Chessboard& board, int piece, uint32_t idx) {
 		switch (piece) {
+			case Pieces::W_PAWN:   return white_pawn_move(board, idx);
+			case Pieces::W_ROOK:   return rook_move(board.pieceMask, idx) & ~board.whiteMask;
 			case Pieces::W_KNIGHT: return knight_move(idx) & ~board.whiteMask;
 			case Pieces::W_BISHOP: return bishop_move(board.pieceMask, idx) & ~board.whiteMask;
-			case Pieces::W_ROOK:   return rook_move(board.pieceMask, idx) & ~board.whiteMask;
 			case Pieces::W_QUEEN:  return queen_move(board.pieceMask, idx) & ~board.whiteMask;
-			case Pieces::W_PAWN:   return white_pawn_move(board, idx);
 			case Pieces::W_KING:   return king_move(idx) & ~board.whiteMask;
 
+			case Pieces::B_PAWN:   return black_pawn_move(board, idx);
+			case Pieces::B_ROOK:   return rook_move(board.pieceMask, idx) & ~board.blackMask;
 			case Pieces::B_KNIGHT: return knight_move(idx) & ~board.blackMask;
 			case Pieces::B_BISHOP: return bishop_move(board.pieceMask, idx) & ~board.blackMask;
-			case Pieces::B_ROOK:   return rook_move(board.pieceMask, idx) & ~board.blackMask;
 			case Pieces::B_QUEEN:  return queen_move(board.pieceMask, idx) & ~board.blackMask;
-			case Pieces::B_PAWN:   return black_pawn_move(board, idx);
 			case Pieces::B_KING:   return king_move(idx) & ~board.blackMask;
 			default: return 0;
 		}
@@ -226,7 +161,7 @@ namespace PieceManager {
 		int xpos = idx & 7;
 		
 		// En passant
-		if (ypos == 4 && board.lastPawn != 0) {
+		if (board.lastPawn != 0 && ypos == 4) {
 			int lyp = board.lastPawn >> 3;
 			if (lyp == 5) {
 				int lxp = board.lastPawn & 7;
@@ -239,9 +174,8 @@ namespace PieceManager {
 				}
 			}
 		}
-		
 		// Promotion
-		if (ypos == 6) {
+		else if (ypos == 6) {
 			int result = 0;
 			
 			if (xpos > 0) {
@@ -276,7 +210,7 @@ namespace PieceManager {
 		int xpos = idx & 7;
 		
 		// En passant
-		if (ypos == 3 && board.lastPawn != 0) {
+		if (board.lastPawn != 0 && ypos == 3) {
 			int lyp = board.lastPawn >> 3;
 			if (lyp == 2) {
 				int lxp = board.lastPawn & 7;
@@ -289,9 +223,8 @@ namespace PieceManager {
 				}
 			}
 		}
-		
 		// Promotion
-		if (ypos == 1) {
+		else if (ypos == 1) {
 			int result = 0;
 			
 			if (xpos > 0) {
@@ -357,156 +290,4 @@ namespace PieceManager {
 			default: return 0;
 		}
 	}
-	
-	bool isAttacked(Chessboard& board, uint32_t idx) {
-		bool isWhite = Board::isWhite(board);
-		uint64_t pieceMask = board.pieceMask;
-		
-		if (isWhite) {
-			uint64_t _rook_move = (rook_move(pieceMask, idx) & ~board.whiteMask) & board.blackMask;
-			if (_hasTwoPiece<Pieces::B_ROOK, Pieces::B_QUEEN>(board, _rook_move)) {
-				return true;
-			}
-			
-			uint64_t _bishop_move = (bishop_move(pieceMask, idx) & ~board.whiteMask) & board.blackMask;
-			if (_hasTwoPiece<Pieces::B_BISHOP, Pieces::B_QUEEN>(board, _bishop_move)) {
-				return true;
-			}
-			
-			uint64_t _knight_move = (knight_move(idx) & ~board.whiteMask) & board.blackMask;
-			if (_hasPiece<Pieces::B_KNIGHT>(board, _knight_move)) {
-				return true;
-			}
-			
-			uint64_t _king_move = (king_move(idx) & ~board.whiteMask) & board.blackMask;
-			if (_hasPiece<Pieces::B_KING>(board, _king_move)) {
-				return true;
-			}
-			
-			uint64_t _pawn_move = white_pawn_attack(idx) & board.blackMask;
-			return _hasPiece<Pieces::B_PAWN>(board, _pawn_move);
-		} else {
-			uint64_t _rook_move = (rook_move(pieceMask, idx) & ~board.blackMask) & board.whiteMask;
-			if (_hasTwoPiece<Pieces::W_ROOK, Pieces::W_QUEEN>(board, _rook_move)) {
-				return true;
-			}
-			
-			uint64_t _bishop_move = (bishop_move(pieceMask, idx) & ~board.blackMask) & board.whiteMask;
-			if (_hasTwoPiece<Pieces::W_BISHOP, Pieces::W_QUEEN>(board, _bishop_move)) {
-				return true;
-			}
-			
-			uint64_t _knight_move = (knight_move(idx) & ~board.blackMask) & board.whiteMask;
-			if (_hasPiece<Pieces::W_KNIGHT>(board, _knight_move)) {
-				return true;
-			}
-			
-			uint64_t _king_move = (king_move(idx) & ~board.blackMask) & board.whiteMask;
-			if (_hasPiece<Pieces::W_KING>(board, _king_move)) {
-				return true;
-			}
-			
-			uint64_t _pawn_move = black_pawn_attack(idx) & board.whiteMask;
-			return _hasPiece<Pieces::W_PAWN>(board, _pawn_move);
-		}
-	}
-	
-	bool isKingAttacked(Chessboard& board, bool isWhite) {
-		int old = board.halfMove;
-		uint32_t idx;
-		board.halfMove = isWhite ? 0 : 1;
-		
-		// Find the king
-		if (isWhite) {
-			idx = _getFirst<Pieces::W_KING>(board);
-		} else {
-			idx = _getFirst<Pieces::B_KING>(board);
-		}
-		
-		if (idx != -1 && isAttacked(board, idx)) {
-			board.halfMove = old;
-			return true;
-		}
-		
-		board.halfMove = old;
-		return false;
-	}
-
-	// TODO: fixure out how to get this working
-	/*
-	template <bool WHITE>
-	bool _Is_attacked(Chessboard& board, uint32_t idx) {
-		uint64_t pieceMask = board.pieceMask;
-
-		if constexpr (WHITE) {
-			uint64_t _rook_move = (rook_move(pieceMask, idx) & ~board.whiteMask) & board.blackMask;
-			if (_hasTwoPiece<Pieces::B_ROOK, Pieces::B_QUEEN>(board, _rook_move)) {
-				return true;
-			}
-
-			uint64_t _bishop_move = (bishop_move(pieceMask, idx) & ~board.whiteMask) & board.blackMask;
-			if (_hasTwoPiece<Pieces::B_BISHOP, Pieces::B_QUEEN>(board, _bishop_move)) {
-				return true;
-			}
-
-			uint64_t _knight_move = (knight_move(idx) & ~board.whiteMask) & board.blackMask;
-			if (_hasPiece<Pieces::B_KNIGHT>(board, _knight_move)) {
-				return true;
-			}
-
-			uint64_t _king_move = (king_move(idx) & ~board.whiteMask) & board.blackMask;
-			if (_hasPiece<Pieces::B_KING>(board, _king_move)) {
-				return true;
-			}
-
-			uint64_t _pawn_move = white_pawn_attack(idx) & board.blackMask;
-			return _hasPiece<Pieces::B_PAWN>(board, _pawn_move);
-		} else {
-			uint64_t _rook_move = (rook_move(pieceMask, idx) & ~board.blackMask) & board.whiteMask;
-			if (_hasTwoPiece<Pieces::W_ROOK, Pieces::W_QUEEN>(board, _rook_move)) {
-				return true;
-			}
-
-			uint64_t _bishop_move = (bishop_move(pieceMask, idx) & ~board.blackMask) & board.whiteMask;
-			if (_hasTwoPiece<Pieces::W_BISHOP, Pieces::W_QUEEN>(board, _bishop_move)) {
-				return true;
-			}
-
-			uint64_t _knight_move = (knight_move(idx) & ~board.blackMask) & board.whiteMask;
-			if (_hasPiece<Pieces::W_KNIGHT>(board, _knight_move)) {
-				return true;
-			}
-
-			uint64_t _king_move = (king_move(idx) & ~board.blackMask) & board.whiteMask;
-			if (_hasPiece<Pieces::W_KING>(board, _king_move)) {
-				return true;
-			}
-
-			uint64_t _pawn_move = black_pawn_attack(idx) & board.whiteMask;
-			return _hasPiece<Pieces::W_PAWN>(board, _pawn_move);
-		}
-	}
-
-	template <bool WHITE>
-	bool _Is_king_attacked(Chessboard& board) {
-		int old = board.halfMove;
-		uint32_t idx;
-		board.halfMove = WHITE ? 0 : 1;
-
-		// find the king
-		if constexpr (WHITE) {
-			idx = _getFirst<Pieces::W_KING>(board);
-		} else {
-			idx = _getFirst<Pieces::B_KING>(board);
-		}
-
-		if (idx != -1 && PieceManager::_Is_attacked<WHITE>(board, idx)) {
-			board.halfMove = old;
-			return true;
-		}
-
-		board.halfMove = old;
-		return false;
-	}
-	*/
 }

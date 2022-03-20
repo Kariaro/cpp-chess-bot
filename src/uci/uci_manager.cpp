@@ -66,20 +66,26 @@ static long goDepth(Chessboard& parent, int depth) {
 
 	Chessboard board = parent;
 
-	std::vector<Move> moves;
-	moves.reserve(96);
-	Generator::_Generate_valid_moves<White>(moves, board);
+	Move moves[MAX_MOVES];
+	Move* first = moves;
+	Move* last = Generator::_Generate_valid_moves<White>(board, moves);
 
 	long count = 0;
-	for (Move move : moves) {
-		if (!Generator::playMove(board, move)) {
+	for (; first < last; first++) {
+		Move move = *first;
+		if (!Generator::play_move(board, move)) {
 			continue;
 		}
 
 		count += goDepth<!White>(board, depth - 1);
-		// Generator::_Undo_move<White>(board, move);
 		board = parent;
+		// Generator::undo_move(board, move);
 	}
+
+	// If the vector was empty this is the bottom 
+	//if (moves.size() == 0) {
+	//	count = 0;
+	//}
 
 	return count;
 }
@@ -91,12 +97,14 @@ static long computePerft(Chessboard& parent, int depth) {
 	long totalCount = 0;
 	long count;
 
-	std::vector<Move> moves;
-	moves.reserve(96);
-	Generator::_Generate_valid_moves<White>(moves, board);
+	Move moves[MAX_MOVES];
+	Move* first = moves;
+	Move* last = Generator::_Generate_valid_moves<White>(board, moves);
 
-	for (Move move : moves) {
-		if (!Generator::playMove(board, move)) {
+	for (; first < last; first++) {
+		Move move = *first;
+
+		if (!Generator::play_move(board, move)) {
 			continue;
 		}
 
@@ -106,7 +114,7 @@ static long computePerft(Chessboard& parent, int depth) {
 
 		totalCount += count;
 		board = parent;
-		//Generator::_Undo_move<White>(board, move);
+		//Generator::undo_move(board, move);
 	}
 
 	auto finish = std::chrono::high_resolution_clock::now();
@@ -222,7 +230,7 @@ bool UciManager::process_position_moves(std::string command) {
 			// fprintf(stderr, "info string [%s] <=> [%s]\n", move_str.c_str(), Serial::get_move_string(move).c_str());
 
 			if (move_str == Serial::get_move_string(move)) {
-				found = Generator::playMove(m_analysis.board, move);
+				found = Generator::play_move(m_analysis.board, move);
 				break;
 			}
 		}

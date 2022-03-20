@@ -4,38 +4,17 @@
 #include "utils_type.h"
 
 enum Pieces {
-	// Typed pieces
-	B_PAWN = -6,
-	B_ROOK,
-	B_KNIGHT,
-	B_BISHOP,
-	B_QUEEN,
-	B_KING,
-	NONE,
-	W_KING,
-	W_QUEEN,
-	W_BISHOP,
-	W_KNIGHT,
-	W_ROOK,
-	W_PAWN,
-
 	// Untyped pieces
-	KING = 1,
-	QUEEN,
-	BISHOP,
-	KNIGHT,
-	ROOK,
-	PAWN,
+	PAWN = 1, ROOK, KNIGHT, BISHOP, QUEEN, KING,
 
-	// Squared values
-	KING_SQ = KING * KING,
-	QUEEN_SQ = QUEEN * QUEEN,
-	BISHOP_SQ = BISHOP * BISHOP,
-	KNIGHT_SQ = KNIGHT * KNIGHT,
-	ROOK_SQ = ROOK * ROOK,
-	PAWN_SQ = PAWN * PAWN,
+	// Typed pieces
+	NONE = 0,
+	W_PAWN = PAWN    , W_ROOK, W_KNIGHT, W_BISHOP, W_QUEEN, W_KING,
+	B_PAWN = PAWN + 8, B_ROOK, B_KNIGHT, B_BISHOP, B_QUEEN, B_KING,
 };
 
+constexpr uint8_t SM_MASK = 0b11000000;
+constexpr uint8_t SM_DATA = 0b00111111;
 enum SM : uint8_t {
 	NORMAL     = 0b00000000,
 	EN_PASSANT = 0b01000000,

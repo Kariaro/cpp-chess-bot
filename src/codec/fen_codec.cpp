@@ -167,11 +167,11 @@ int Codec::FEN::import_fen(Chessboard& board, std::string str, int& matched) {
 	for (int i = 0; i < 64; i++) {
 		int piece = board.pieces[i];
 
-		if (piece < 0) {
+		if (is_black_team(piece)) {
 			blackMask |= (uint64_t)(1) << i;
 		}
 
-		if (piece > 0) {
+		if (is_white_team(piece)) {
 			whiteMask |= (uint64_t)(1) << i;
 		}
 	}

@@ -13,6 +13,7 @@
 #include "../piece_manager.h"
 
 constexpr int DEPTH = 7;
+constexpr int QUIESCE_DEPTH = 6;
 
 struct BranchResult {
 	double m_value;
@@ -45,12 +46,20 @@ private:
 
 	template <bool White>
 	BranchResult analyse_branches(Chessboard& parent, const Move lastMove, int depth, double alpha, double beta);
+
+	template <bool White>
+	double an_quiesce(Chessboard& parent, const Move lastMove, int depth, double alpha, double beta);
+
 	Scanner analyse_branch_moves(Chessboard& parent, int depth);
 
 	uint64_t m_start_time{};
 	uint32_t m_max_time{};
+
+	Move m_moves[DEPTH+1][MAX_MOVES];
+	Move m_quiesce[QUIESCE_DEPTH+1][MAX_MOVES];
 };
 
 #undef DEPTH
+#undef QUIESCE_DEPTH
 
 #endif // AB_PRUNING_V2_H

@@ -23,11 +23,11 @@ const uint32_t PROMOTION_PIECES[4] {
 
 namespace Generator {
 	template <bool White>
-	_Inline bool _Is_valid(Chessboard& board, uint8_t fromIdx, uint8_t toIdx) {
+	bool _Is_valid(Chessboard& board, uint8_t fromIdx, uint8_t toIdx) {
 		int oldFrom = board.pieces[fromIdx];
 		int oldTo = board.pieces[toIdx];
 
-		Board::setPiece(board, fromIdx, Pieces::NONE);
+		Board::setPiece<Pieces::NONE>(board, fromIdx);
 		Board::setPiece(board, toIdx, oldFrom);
 
 		bool isValid = !PieceManager::_Is_king_attacked<White>(board);
@@ -39,12 +39,16 @@ namespace Generator {
 	}
 
 	template <bool White, int Type>
-	_Inline bool _Is_valid(Chessboard& board, uint8_t fromIdx, uint8_t toIdx, uint8_t special) {
+	bool _Is_valid(Chessboard& board, const Move m) {
+		uint8_t fromIdx = get_move_from(m);
+		uint8_t toIdx = get_move_to(m);
+		uint8_t special = get_move_special(m);
+
 		if constexpr (Type == SM::NORMAL) {
 			int oldFrom = board.pieces[fromIdx];
 			int oldTo = board.pieces[toIdx];
 
-			Board::setPiece(board, fromIdx, Pieces::NONE);
+			Board::setPiece<Pieces::NONE>(board, fromIdx);
 			Board::setPiece(board, toIdx, oldFrom);
 
 			bool isValid = !PieceManager::_Is_king_attacked<White>(board);
@@ -73,8 +77,8 @@ namespace Generator {
 			int oldRem = board.pieces[remIdx];
 			int oldTo = board.pieces[toIdx];
 
-			Board::setPiece(board, fromIdx, Pieces::NONE);
-			Board::setPiece(board, remIdx, Pieces::NONE);
+			Board::setPiece<Pieces::NONE>(board, fromIdx);
+			Board::setPiece<Pieces::NONE>(board, remIdx);
 			Board::setPiece(board, toIdx, oldFrom);
 
 			bool isValid = !PieceManager::_Is_king_attacked<White>(board);
@@ -88,7 +92,7 @@ namespace Generator {
 			int oldFrom = board.pieces[fromIdx];
 			int oldTo = board.pieces[toIdx];
 
-			Board::setPiece(board, fromIdx, Pieces::NONE);
+			Board::setPiece<Pieces::NONE>(board, fromIdx);
 			// We do not need this piece to have the correct value here because it would not change the outcome
 			Board::setPiece(board, toIdx, oldFrom);
 
@@ -103,13 +107,8 @@ namespace Generator {
 		return false;
 	}
 
-	template <bool White, int Type>
-	constexpr bool _Is_valid(Chessboard& board, const Move move) {
-		return _Is_valid<White, Type>(board, get_move_from(move), get_move_to(move), get_move_special(move));
-	}
-
 	template <bool White>
-	_Inline void _Generate_valid_quiesce_moves(std::vector<Move>& vector_moves, Chessboard& board) {
+	Move* _Generate_valid_moves(Chessboard& board, Move* moves) {
 		uint64_t mask;
 		if constexpr (White) {
 			mask = board.whiteMask;
@@ -132,171 +131,45 @@ namespace Generator {
 			uint8_t idx = Utils::numberOfTrailingZeros(pick);
 
 			int piece = board.pieces[idx];
-			uint64_t moves = PieceManager::piece_move(board, piece, idx);
+			uint64_t moveBits = PieceManager::piece_move(board, piece, idx);
 
-			while (moves != 0) {
-				uint64_t move_bit = Utils::lowestOneBit(moves);
-				moves &= ~move_bit;
+			bool bypassValidCheck = (pick & pinned_pieces) == 0;
+
+			while (moveBits != 0) {
+				uint64_t move_bit = Utils::lowestOneBit(moveBits);
+				moveBits &= ~move_bit;
 				uint8_t move_idx = Utils::numberOfTrailingZeros(move_bit);
 
 				// Only pieces that lay on an attacking position towards the king needs to be checked
-				if (board.pieces[move_idx] != 0 && ((pick & pinned_pieces) == 0 || _Is_valid<White>(board, idx, move_idx))) {
-					vector_moves.push_back(create_move(idx, move_idx, 0, true));
+				if (bypassValidCheck || _Is_valid<White>(board, idx, move_idx)) {
+					*(moves++) = create_move(idx, move_idx, 0, true);
 				}
 			}
 
-			int pieceSq = piece * piece;
-			if (pieceSq == 1 || pieceSq == 36) {
+			int pieceSq = piece & 0b111;
+			if (pieceSq == Pieces::PAWN || pieceSq == Pieces::KING) {
 				uint8_t special = (uint8_t)PieceManager::special_piece_move(board, piece, idx);
-				int type = special & 0b11000000;
+				int type = special & SM_MASK;
 				if (type == SM::CASTLING) {
 					// Split the castling moves up into multiple moves
 					uint8_t specialFlag;
 					if ((specialFlag = (special & CastlingFlags::ANY_CASTLE_K)) != 0) {
 						Move move = create_move(idx, (uint8_t)(idx + 2), (uint8_t)(SM::CASTLING | specialFlag), true);
-						if (_Is_valid<White, SM::CASTLING>(board, move)) {
-							vector_moves.push_back(move);
+						if (bypassValidCheck || _Is_valid<White, SM::CASTLING>(board, move)) {
+							*(moves++) = move;
 						}
 					}
 					if ((specialFlag = (special & CastlingFlags::ANY_CASTLE_Q)) != 0) {
 						Move move = create_move(idx, (uint8_t)(idx - 2), (uint8_t)(SM::CASTLING | specialFlag), true);
-						if (_Is_valid<White, SM::CASTLING>(board, move)) {
-							vector_moves.push_back(move);
-						}
-					}
-
-				} else if (type == SM::EN_PASSANT) {
-					uint8_t move_idx = (uint8_t)(special & 0b111111);
-					if (_Is_valid<White, SM::EN_PASSANT>(board, idx, move_idx, special)) {
-						vector_moves.push_back(create_move(idx, move_idx, special, true));
-					}
-
-				} else if (type == SM::PROMOTION) {
-					// Split promotion into multiple moves
-					uint8_t toIdx = (uint8_t)(idx + (White ? 8 : -8));
-					uint8_t specialFlag;
-
-					if ((specialFlag = (special & Promotion::LEFT)) != 0) {
-						// test if move is valid
-						Move move = create_move(idx, (uint8_t)(toIdx - 1), (uint8_t)(SM::PROMOTION | specialFlag), true);
-
-						if (_Is_valid<White, SM::PROMOTION>(board, move)) {
-							for (uint32_t promotionPiece : PROMOTION_PIECES) {
-								vector_moves.push_back(create_move(idx, (uint8_t)(toIdx - 1), (uint8_t)(SM::PROMOTION | promotionPiece << 3 | specialFlag), true));
-							}
-						}
-					}
-					if ((specialFlag = (special & Promotion::MIDDLE)) != 0) {
-						Move move = create_move(idx, (uint8_t)(toIdx), (uint8_t)(SM::PROMOTION | specialFlag), true);
-
-						if (_Is_valid<White, SM::PROMOTION>(board, move)) {
-							for (uint32_t promotionPiece : PROMOTION_PIECES) {
-								vector_moves.push_back(create_move(idx, (uint8_t)(toIdx), (uint8_t)(SM::PROMOTION | promotionPiece << 3 | specialFlag), true));
-							}
-						}
-					}
-					if ((specialFlag = (special & Promotion::RIGHT)) != 0) {
-						Move move = create_move(idx, (uint8_t)(toIdx + 1), (uint8_t)(SM::PROMOTION | specialFlag), true);
-
-						if (_Is_valid<White, SM::PROMOTION>(board, move)) {
-							for (uint32_t promotionPiece : PROMOTION_PIECES) {
-								vector_moves.push_back(create_move(idx, (uint8_t)(toIdx + 1), (uint8_t)(SM::PROMOTION | promotionPiece << 3 | specialFlag), true));
-							}
-						}
-					}
-
-					/*
-					if ((specialFlag = (special & Promotion::LEFT)) != 0) {
-						for (uint32_t promotionPiece : PROMOTION_PIECES) {
-							Move move = create_move(idx, (uint8_t)(toIdx - 1), (uint8_t)(SM::PROMOTION | promotionPiece << 3 | specialFlag), true);
-							if (_Is_valid<White, SM::PROMOTION>(board, move)) {
-								vector_moves.push_back(move);
-							}
-						}
-					}
-					if ((specialFlag = (special & Promotion::MIDDLE)) != 0) {
-						for (uint32_t promotionPiece : PROMOTION_PIECES) {
-							Move move = create_move(idx, (uint8_t)(toIdx), (uint8_t)(SM::PROMOTION | promotionPiece << 3 | specialFlag), true);
-							if (_Is_valid<White, SM::PROMOTION>(board, move)) {
-								vector_moves.push_back(move);
-							}
-						}
-					}
-					if ((specialFlag = (special & Promotion::RIGHT)) != 0) {
-						for (uint32_t promotionPiece : PROMOTION_PIECES) {
-							Move move = create_move(idx, (uint8_t)(toIdx + 1), (uint8_t)(SM::PROMOTION | promotionPiece << 3 | specialFlag), true);
-							if (_Is_valid<White, SM::PROMOTION>(board, move)) {
-								vector_moves.push_back(move);
-							}
-						}
-					}
-					*/
-				}
-			}
-		}
-	}
-
-	template <bool White>
-	_Inline void _Generate_valid_moves(std::vector<Move>& vector_moves, Chessboard& board) {
-		uint64_t mask;
-		if constexpr (White) {
-			mask = board.whiteMask;
-		} else {
-			mask = board.blackMask;
-		}
-
-		bool is_attacked = PieceManager::_Is_king_attacked<White>(board);
-
-		// If the king is attacked all pieces are pinned
-		uint64_t pinned_pieces = 0xffffffffffffffffull;
-		if (!is_attacked) {
-			pinned_pieces = PieceManager::_Get_attack_square<White>(board);
-		}
-
-		// If the king is not attacked only pieces the king can see can give check
-		while (mask != 0) {
-			uint64_t pick = Utils::lowestOneBit(mask);
-			mask &= ~pick;
-			uint8_t idx = Utils::numberOfTrailingZeros(pick);
-
-			int piece = board.pieces[idx];
-			uint64_t moves = PieceManager::piece_move(board, piece, idx);
-
-			while (moves != 0) {
-				uint64_t move_bit = Utils::lowestOneBit(moves);
-				moves &= ~move_bit;
-				uint8_t move_idx = Utils::numberOfTrailingZeros(move_bit);
-
-				// Only pieces that lay on an attacking position towards the king needs to be checked
-				if ((pick & pinned_pieces) == 0 || _Is_valid<White>(board, idx, move_idx)) {
-					vector_moves.push_back(create_move(idx, move_idx, 0, true));
-				}
-			}
-
-			int pieceSq = piece * piece;
-			if (pieceSq == 1 || pieceSq == 36) {
-				uint8_t special = (uint8_t)PieceManager::special_piece_move(board, piece, idx);
-				int type = special & 0b11000000;
-				if (type == SM::CASTLING) {
-					// Split the castling moves up into multiple moves
-					uint8_t specialFlag;
-					if ((specialFlag = (special & CastlingFlags::ANY_CASTLE_K)) != 0) {
-						Move move = create_move(idx, (uint8_t)(idx + 2), (uint8_t)(SM::CASTLING | specialFlag), true);
-						if (_Is_valid<White, SM::CASTLING>(board, move)) {
-							vector_moves.push_back(move);
-						}
-					}
-					if ((specialFlag = (special & CastlingFlags::ANY_CASTLE_Q)) != 0) {
-						Move move = create_move(idx, (uint8_t)(idx - 2), (uint8_t)(SM::CASTLING | specialFlag), true);
-						if (_Is_valid<White, SM::CASTLING>(board, move)) {
-							vector_moves.push_back(move);
+						if (bypassValidCheck || _Is_valid<White, SM::CASTLING>(board, move)) {
+							*(moves++) = move;
 						}
 					}
 
 				} else if (type == SM::EN_PASSANT) {
 					Move move = create_move(idx, (uint8_t)(special & 0b111111), special, true);
-					if (_Is_valid<White, SM::EN_PASSANT>(board, move)) {
-						vector_moves.push_back(move);
+					if (bypassValidCheck || _Is_valid<White, SM::EN_PASSANT>(board, move)) {
+						*(moves++) = move;
 					}
 
 				} else if (type == SM::PROMOTION) {
@@ -307,85 +180,167 @@ namespace Generator {
 					if ((specialFlag = (special & Promotion::LEFT)) != 0) {
 						Move move = create_move(idx, (uint8_t)(toIdx - 1), (uint8_t)(SM::PROMOTION | specialFlag), true);
 
-						if (_Is_valid<White, SM::PROMOTION>(board, move)) {
+						if (bypassValidCheck || _Is_valid<White, SM::PROMOTION>(board, move)) {
 							for (uint32_t promotionPiece : PROMOTION_PIECES) {
-								vector_moves.push_back(create_move(idx, (uint8_t)(toIdx - 1), (uint8_t)(SM::PROMOTION | promotionPiece << 3 | specialFlag), true));
+								*(moves++) = create_move(idx, (uint8_t)(toIdx - 1), (uint8_t)(SM::PROMOTION | promotionPiece << 3 | specialFlag), true);
 							}
 						}
 					}
 					if ((specialFlag = (special & Promotion::MIDDLE)) != 0) {
 						Move move = create_move(idx, (uint8_t)(toIdx), (uint8_t)(SM::PROMOTION | specialFlag), true);
 
-						if (_Is_valid<White, SM::PROMOTION>(board, move)) {
+						if (bypassValidCheck || _Is_valid<White, SM::PROMOTION>(board, move)) {
 							for (uint32_t promotionPiece : PROMOTION_PIECES) {
-								vector_moves.push_back(create_move(idx, (uint8_t)(toIdx), (uint8_t)(SM::PROMOTION | promotionPiece << 3 | specialFlag), true));
+								*(moves++) = create_move(idx, (uint8_t)(toIdx), (uint8_t)(SM::PROMOTION | promotionPiece << 3 | specialFlag), true);
 							}
 						}
 					}
 					if ((specialFlag = (special & Promotion::RIGHT)) != 0) {
 						Move move = create_move(idx, (uint8_t)(toIdx + 1), (uint8_t)(SM::PROMOTION | specialFlag), true);
 
-						if (_Is_valid<White, SM::PROMOTION>(board, move)) {
+						if (bypassValidCheck || _Is_valid<White, SM::PROMOTION>(board, move)) {
 							for (uint32_t promotionPiece : PROMOTION_PIECES) {
-								vector_moves.push_back(create_move(idx, (uint8_t)(toIdx + 1), (uint8_t)(SM::PROMOTION | promotionPiece << 3 | specialFlag), true));
+								*(moves++) = create_move(idx, (uint8_t)(toIdx + 1), (uint8_t)(SM::PROMOTION | promotionPiece << 3 | specialFlag), true);
 							}
 						}
 					}
+				}
+			}
+		}
 
-					/*
+		return moves;
+	}
+
+	template <bool White>
+	Move* _Generate_valid_quiesce_moves(Chessboard& board, Move* moves) {
+		uint64_t mask;
+		if constexpr (White) {
+			mask = board.whiteMask;
+		} else {
+			mask = board.blackMask;
+		}
+
+		bool is_attacked = PieceManager::_Is_king_attacked<White>(board);
+
+		// If the king is attacked all pieces are pinned
+		uint64_t pinned_pieces = 0xffffffffffffffffull;
+		if (!is_attacked) {
+			pinned_pieces = PieceManager::_Get_attack_square<White>(board);
+		}
+
+		// If the king is not attacked only pieces the king can see can give check
+		while (mask != 0) {
+			uint64_t pick = Utils::lowestOneBit(mask);
+			mask &= ~pick;
+			uint8_t idx = Utils::numberOfTrailingZeros(pick);
+
+			int piece = board.pieces[idx];
+			uint64_t moveBits = PieceManager::piece_move(board, piece, idx);
+
+			bool bypassValidCheck = (pick & pinned_pieces) == 0;
+
+			while (moveBits != 0) {
+				uint64_t move_bit = Utils::lowestOneBit(moveBits);
+				moveBits &= ~move_bit;
+				uint8_t move_idx = Utils::numberOfTrailingZeros(move_bit);
+
+				// Only pieces that lay on an attacking position towards the king needs to be checked
+				if (board.pieces[move_idx] != 0 && (bypassValidCheck || _Is_valid<White>(board, idx, move_idx))) {
+					*(moves++) = create_move(idx, move_idx, 0, true);
+				}
+			}
+
+			int pieceSq = piece & 0b111;
+			if (pieceSq == Pieces::PAWN || pieceSq == Pieces::KING) {
+				uint8_t special = (uint8_t)PieceManager::special_piece_move(board, piece, idx);
+				int type = special & SM_MASK;
+				if (type == SM::CASTLING) {
+					// Split the castling moves up into multiple moves
+					uint8_t specialFlag;
+					if ((specialFlag = (special & CastlingFlags::ANY_CASTLE_K)) != 0) {
+						Move move = create_move(idx, (uint8_t)(idx + 2), (uint8_t)(SM::CASTLING | specialFlag), true);
+						if (bypassValidCheck || _Is_valid<White, SM::CASTLING>(board, move)) {
+							*(moves++) = move;
+						}
+					}
+					if ((specialFlag = (special & CastlingFlags::ANY_CASTLE_Q)) != 0) {
+						Move move = create_move(idx, (uint8_t)(idx - 2), (uint8_t)(SM::CASTLING | specialFlag), true);
+						if (bypassValidCheck || _Is_valid<White, SM::CASTLING>(board, move)) {
+							*(moves++) = move;
+						}
+					}
+
+				} else if (type == SM::EN_PASSANT) {
+					Move move = create_move(idx, (uint8_t)(special & 0b111111), special, true);
+					if (bypassValidCheck || _Is_valid<White, SM::EN_PASSANT>(board, move)) {
+						*(moves++) = move;
+					}
+
+				} else if (type == SM::PROMOTION) {
+					// Split promotion into multiple moves
+					uint8_t toIdx = (uint8_t)(idx + (White ? 8 : -8));
+					uint8_t specialFlag;
+
 					if ((specialFlag = (special & Promotion::LEFT)) != 0) {
-						for (uint32_t promotionPiece : PROMOTION_PIECES) {
-							Move move = create_move(idx, (uint8_t)(toIdx - 1), (uint8_t)(SM::PROMOTION | promotionPiece << 3 | specialFlag), true);
-							if (_Is_valid<White, SM::PROMOTION>(board, move)) {
-								vector_moves.push_back(move);
+						Move move = create_move(idx, (uint8_t)(toIdx - 1), (uint8_t)(SM::PROMOTION | specialFlag), true);
+
+						if (bypassValidCheck || _Is_valid<White, SM::PROMOTION>(board, move)) {
+							for (uint32_t promotionPiece : PROMOTION_PIECES) {
+								*(moves++) = create_move(idx, (uint8_t)(toIdx - 1), (uint8_t)(SM::PROMOTION | promotionPiece << 3 | specialFlag), true);
 							}
 						}
 					}
 					if ((specialFlag = (special & Promotion::MIDDLE)) != 0) {
-						for (uint32_t promotionPiece : PROMOTION_PIECES) {
-							Move move = create_move(idx, (uint8_t)(toIdx), (uint8_t)(SM::PROMOTION | promotionPiece << 3 | specialFlag), true);
-							if (_Is_valid<White, SM::PROMOTION>(board, move)) {
-								vector_moves.push_back(move);
+						Move move = create_move(idx, (uint8_t)(toIdx), (uint8_t)(SM::PROMOTION | specialFlag), true);
+
+						if (bypassValidCheck || _Is_valid<White, SM::PROMOTION>(board, move)) {
+							for (uint32_t promotionPiece : PROMOTION_PIECES) {
+								*(moves++) = create_move(idx, (uint8_t)(toIdx), (uint8_t)(SM::PROMOTION | promotionPiece << 3 | specialFlag), true);
 							}
 						}
 					}
 					if ((specialFlag = (special & Promotion::RIGHT)) != 0) {
-						for (uint32_t promotionPiece : PROMOTION_PIECES) {
-							Move move = create_move(idx, (uint8_t)(toIdx + 1), (uint8_t)(SM::PROMOTION | promotionPiece << 3 | specialFlag), true);
-							if (_Is_valid<White, SM::PROMOTION>(board, move)) {
-								vector_moves.push_back(move);
+						Move move = create_move(idx, (uint8_t)(toIdx + 1), (uint8_t)(SM::PROMOTION | specialFlag), true);
+
+						if (bypassValidCheck || _Is_valid<White, SM::PROMOTION>(board, move)) {
+							for (uint32_t promotionPiece : PROMOTION_PIECES) {
+								*(moves++) = create_move(idx, (uint8_t)(toIdx + 1), (uint8_t)(SM::PROMOTION | promotionPiece << 3 | specialFlag), true);
 							}
 						}
 					}
-					*/
 				}
 			}
 		}
+
+		return moves;
 	}
 }
 
 namespace Generator {
 	_Inline std::vector<Move> generate_valid_moves(Chessboard& board) {
-		std::vector<Move> moves;
-		moves.reserve(96);
-		return (Board::isWhite(board)
-			? _Generate_valid_moves<WHITE>(moves, board)
-			: _Generate_valid_moves<BLACK>(moves, board), moves);
+		Move moves[MAX_MOVES];
+		Move* last = Board::isWhite(board)
+			? _Generate_valid_moves<WHITE>(board, moves)
+			: _Generate_valid_moves<BLACK>(board, moves);
+
+		std::vector<Move> vector_moves;
+		vector_moves.assign(moves, last);
+		return vector_moves;
 	}
 
-	_Inline std::vector<Move> generate_valid_quiesce_moves(Chessboard& a_board) {
-		std::vector<Move> moves;
-		moves.reserve(96);
-		return (Board::isWhite(a_board)
-			? _Generate_valid_quiesce_moves<WHITE>(moves, a_board)
-			: _Generate_valid_quiesce_moves<BLACK>(moves, a_board), moves);
+	_Inline std::vector<Move> generate_valid_quiesce_moves(Chessboard& board) {
+		Move moves[MAX_MOVES];
+		Move* last = Board::isWhite(board)
+			? _Generate_valid_quiesce_moves<WHITE>(board, moves)
+			: _Generate_valid_quiesce_moves<BLACK>(board, moves);
+
+		std::vector<Move> vector_moves;
+		vector_moves.assign(moves, last);
+		return vector_moves;
 	}
 
-	//bool isValid(Chessboard& board, uint32_t fromIdx, uint32_t toIdx, uint32_t special);
-	//bool isValid(Chessboard& board, Move move);
-
-	// bool playMove(Chessboard& board, uint8_t fromIdx, uint8_t toIdx, uint8_t special);
-	bool playMove(Chessboard& board, const Move move);
+	bool play_move(Chessboard& board, const Move m);
+	bool undo_move(Chessboard& board, const Move m);
 }
 
 #endif // GENERATOR_H
