@@ -182,7 +182,7 @@ namespace Generator {
 
 						if (bypassValidCheck || _Is_valid<White, SM::PROMOTION>(board, move)) {
 							for (uint32_t promotionPiece : PROMOTION_PIECES) {
-								*(moves++) = create_move(idx, (uint8_t)(toIdx - 1), (uint8_t)(SM::PROMOTION | promotionPiece << 3 | specialFlag), true);
+								*(moves++) = create_move(idx, (uint8_t)(toIdx - 1), (uint8_t)(SM::PROMOTION | promotionPiece), true);
 							}
 						}
 					}
@@ -191,7 +191,7 @@ namespace Generator {
 
 						if (bypassValidCheck || _Is_valid<White, SM::PROMOTION>(board, move)) {
 							for (uint32_t promotionPiece : PROMOTION_PIECES) {
-								*(moves++) = create_move(idx, (uint8_t)(toIdx), (uint8_t)(SM::PROMOTION | promotionPiece << 3 | specialFlag), true);
+								*(moves++) = create_move(idx, (uint8_t)(toIdx), (uint8_t)(SM::PROMOTION | promotionPiece), true);
 							}
 						}
 					}
@@ -200,7 +200,7 @@ namespace Generator {
 
 						if (bypassValidCheck || _Is_valid<White, SM::PROMOTION>(board, move)) {
 							for (uint32_t promotionPiece : PROMOTION_PIECES) {
-								*(moves++) = create_move(idx, (uint8_t)(toIdx + 1), (uint8_t)(SM::PROMOTION | promotionPiece << 3 | specialFlag), true);
+								*(moves++) = create_move(idx, (uint8_t)(toIdx + 1), (uint8_t)(SM::PROMOTION | promotionPiece), true);
 							}
 						}
 					}
@@ -286,7 +286,7 @@ namespace Generator {
 
 						if (bypassValidCheck || _Is_valid<White, SM::PROMOTION>(board, move)) {
 							for (uint32_t promotionPiece : PROMOTION_PIECES) {
-								*(moves++) = create_move(idx, (uint8_t)(toIdx - 1), (uint8_t)(SM::PROMOTION | promotionPiece << 3 | specialFlag), true);
+								*(moves++) = create_move(idx, (uint8_t)(toIdx - 1), (uint8_t)(SM::PROMOTION | promotionPiece), true);
 							}
 						}
 					}
@@ -295,7 +295,7 @@ namespace Generator {
 
 						if (bypassValidCheck || _Is_valid<White, SM::PROMOTION>(board, move)) {
 							for (uint32_t promotionPiece : PROMOTION_PIECES) {
-								*(moves++) = create_move(idx, (uint8_t)(toIdx), (uint8_t)(SM::PROMOTION | promotionPiece << 3 | specialFlag), true);
+								*(moves++) = create_move(idx, (uint8_t)(toIdx), (uint8_t)(SM::PROMOTION | promotionPiece), true);
 							}
 						}
 					}
@@ -304,7 +304,7 @@ namespace Generator {
 
 						if (bypassValidCheck || _Is_valid<White, SM::PROMOTION>(board, move)) {
 							for (uint32_t promotionPiece : PROMOTION_PIECES) {
-								*(moves++) = create_move(idx, (uint8_t)(toIdx + 1), (uint8_t)(SM::PROMOTION | promotionPiece << 3 | specialFlag), true);
+								*(moves++) = create_move(idx, (uint8_t)(toIdx + 1), (uint8_t)(SM::PROMOTION | promotionPiece), true);
 							}
 						}
 					}

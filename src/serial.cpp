@@ -111,7 +111,7 @@ namespace Serial {
 		   << (char)('1' + ((move_to >> 3) & 7));
 
 		if ((move_special & SM_MASK) == SM::PROMOTION) {
-			ss << (char)get_piece_character(move_special & SM_DATA);
+			ss << (char)get_piece_character((move_special & SM_DATA) | PIECE_TEAM_MASK);
 		}
 
 		return ss.str();

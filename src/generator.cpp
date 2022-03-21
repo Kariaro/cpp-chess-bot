@@ -71,28 +71,6 @@ namespace Generator {
 					nextLastCapture = 0;
 				}
 				
-				if (board.flags != 0) {
-					// Recalculate the castling flags
-					if (isWhite) {
-						if (toIdx == CastlingFlags::BLACK_ROOK_K) {
-							board.flags &= ~CastlingFlags::BLACK_CASTLE_K;
-						}
-						
-						if (toIdx == CastlingFlags::BLACK_ROOK_Q) {
-							board.flags &= ~CastlingFlags::BLACK_CASTLE_Q;
-						}
-					} else {
-						if (toIdx == CastlingFlags::WHITE_ROOK_K) {
-							board.flags &= ~CastlingFlags::WHITE_CASTLE_K;
-						}
-						
-						if (toIdx == CastlingFlags::WHITE_ROOK_Q) {
-							board.flags &= ~CastlingFlags::WHITE_CASTLE_Q;
-						}
-					}
-				}
-				
-				//Board::setPiece(board, fromIdx, Pieces::NONE);
 				Board::setPiece<Pieces::NONE>(board, fromIdx);
 				Board::setPiece(board, toIdx, oldFrom);
 				break;
@@ -130,7 +108,7 @@ namespace Generator {
 			}
 			
 			case SM::PROMOTION: {
-				int piece = (special & 0b111000) >> 3;
+				int piece = (special & 0b111);
 				
 				switch (piece) {
 					case Pieces::QUEEN:
@@ -152,6 +130,28 @@ namespace Generator {
 				}
 
 				break;
+			}
+		}
+
+		if (board.flags != 0) {
+			// Recalculate the castling flags
+			if (isWhite) {
+				if (toIdx == CastlingFlags::BLACK_ROOK_K) {
+					board.flags &= ~CastlingFlags::BLACK_CASTLE_K;
+				}
+
+				if (toIdx == CastlingFlags::BLACK_ROOK_Q) {
+					board.flags &= ~CastlingFlags::BLACK_CASTLE_Q;
+				}
+			}
+			else {
+				if (toIdx == CastlingFlags::WHITE_ROOK_K) {
+					board.flags &= ~CastlingFlags::WHITE_CASTLE_K;
+				}
+
+				if (toIdx == CastlingFlags::WHITE_ROOK_Q) {
+					board.flags &= ~CastlingFlags::WHITE_CASTLE_Q;
+				}
 			}
 		}
 		
