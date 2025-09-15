@@ -2,7 +2,6 @@
 #include <chrono>
 #include <iostream>
 
-#include "serial.h"
 #include "generator.h"
 #include "analyser/ab_pruning_v2.h"
 #include "uci/uci_manager.h"

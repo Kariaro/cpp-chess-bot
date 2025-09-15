@@ -9,7 +9,6 @@
 #include "../generator.h"
 #include "../chessboard.h"
 #include "../pieces.h"
-#include "../serial.h"
 #include "../piece_manager.h"
 
 constexpr int DEPTH = 7;

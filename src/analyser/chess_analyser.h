@@ -4,10 +4,13 @@
 #include <thread>
 
 #include "../uci/uci_option.h"
-#include "../utils.h"
+#include "../chess_util.h"
+#include "../chessboard.h"
+
+using namespace chess;
 
 struct ChessAnalysis {
-	Chessboard board{};
+	Chessboard a_board{};
 	Move bestmove{};
 	Move ponder{};
 	uint32_t m_max_time{0};

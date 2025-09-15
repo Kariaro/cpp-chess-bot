@@ -1,7 +1,10 @@
 #include <sstream>
 #include "fen_codec.h"
-#include "../serial.h"
 #include "../pieces.h"
+#include "../chessboard.h"
+
+namespace chess::codec::fen
+{
 
 static int _Read_number(const std::string& str, int& matched) {
 	int value = std::atoi(str.c_str() + matched);
@@ -15,7 +18,8 @@ static int _Read_number(const std::string& str, int& matched) {
 	return value;
 }
 
-static int _Read_square(std::string& str, int matched) {
+static int _Read_square(std::string& str, int matched)
+{
 	int file = str[matched      ] - 'a';
 	int rank = str[matched + 1ll] - '1';
 
@@ -26,7 +30,8 @@ static int _Read_square(std::string& str, int matched) {
 	return (file) + (rank << 3);
 }
 
-int Codec::FEN::import_fen(Chessboard& board, std::string str, int& matched) {
+Status import_fen(Chessboard& board, std::string str, int& matched)
+{
 	int lastCapture;
 	int lastPawn;
 	int halfMove;
@@ -70,7 +75,7 @@ int Codec::FEN::import_fen(Chessboard& board, std::string str, int& matched) {
 			switch (c) {
 				case 'r': case 'n': case 'b': case 'q': case 'k': case 'p':
 				case 'R': case 'N': case 'B': case 'Q': case 'K': case 'P': {
-					board.pieces[(++file, idx)] = Serial::get_piece_from_character(c);
+					board.pieces[(++file, idx)] = get_piece_from_character(c);
 					break;
 				}
 
@@ -186,12 +191,12 @@ int Codec::FEN::import_fen(Chessboard& board, std::string str, int& matched) {
 	return FEN_CODEC_SUCCESSFUL;
 }
 
-int Codec::FEN::import_fen(Chessboard& board, std::string str) {
+Status import_fen(Chessboard& board, std::string str) {
 	int temp;
-	return Codec::FEN::import_fen(board, str, temp);
+	return import_fen(board, str, temp);
 }
 
-std::string Codec::FEN::export_fen(Chessboard& board) {
+std::string export_fen(Chessboard& board) {
 	std::stringstream ss;
 
 	// "rnbqkbnr/pppppppp/pppppppp/pppppppp/PPPPPPPP/PPPPPPPP/PPPPPPPP/RNBQKBNR w KQkq e4 2147483647 2147483647"
@@ -200,7 +205,7 @@ std::string Codec::FEN::export_fen(Chessboard& board) {
 		for (int file = 0; file < 8; file++) {
 			int idx = file | (rank << 3);
 
-			char c = Serial::get_piece_character(board.pieces[idx]);
+			char c = get_piece_character(board.pieces[idx]);
 			if (c == 0) {
 				empty++;
 				continue;
@@ -245,3 +250,5 @@ std::string Codec::FEN::export_fen(Chessboard& board) {
 
 	return ss.str();
 }
+
+}  // namespace chess::codec::fen

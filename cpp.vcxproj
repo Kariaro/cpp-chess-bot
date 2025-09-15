@@ -31,7 +31,6 @@
     <ClCompile Include="src\generator.cpp" />
     <ClCompile Include="src\main.cpp" />
     <ClCompile Include="src\piece_manager.cpp" />
-    <ClCompile Include="src\serial.cpp" />
     <ClCompile Include="src\codec\fen_codec.cpp" />
     <ClCompile Include="src\uci\uci_manager.cpp" />
     <ClCompile Include="src\uci\uci_option_button.cpp" />
@@ -51,12 +50,10 @@
     <ClInclude Include="src\pieces.h" />
     <ClInclude Include="src\piece_manager.h" />
     <ClInclude Include="src\precomputed.h" />
-    <ClInclude Include="src\serial.h" />
     <ClInclude Include="src\uci\uci_debug.h" />
     <ClInclude Include="src\uci\uci_manager.h" />
     <ClInclude Include="src\uci\uci_option.h" />
-    <ClInclude Include="src\utils.h" />
-    <ClInclude Include="src\utils_type.h" />
+    <ClInclude Include="src\chess_util.h" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <VCProjectVersion>16.0</VCProjectVersion>
@@ -204,7 +201,7 @@
       <SDLCheck>true</SDLCheck>
       <PreprocessorDefinitions>_DEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
-      <LanguageStandard>stdcpp17</LanguageStandard>
+      <LanguageStandard>stdcpp20</LanguageStandard>
       <Optimization>MaxSpeed</Optimization>
       <FavorSizeOrSpeed>Neither</FavorSizeOrSpeed>
       <WholeProgramOptimization>false</WholeProgramOptimization>
@@ -228,7 +225,7 @@
       <FavorSizeOrSpeed>Speed</FavorSizeOrSpeed>
       <Optimization>MaxSpeed</Optimization>
       <InlineFunctionExpansion>Default</InlineFunctionExpansion>
-      <LanguageStandard>stdcpp17</LanguageStandard>
+      <LanguageStandard>stdcpp20</LanguageStandard>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
@@ -248,7 +245,7 @@
       <FavorSizeOrSpeed>Speed</FavorSizeOrSpeed>
       <Optimization>MaxSpeed</Optimization>
       <InlineFunctionExpansion>Default</InlineFunctionExpansion>
-      <LanguageStandard>stdcpp17</LanguageStandard>
+      <LanguageStandard>stdcpp20</LanguageStandard>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>

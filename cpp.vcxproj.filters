@@ -45,16 +45,10 @@
     <ClInclude Include="src\precomputed.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="src\utils.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
     <ClInclude Include="src\generator.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="src\serial.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="src\utils_type.h">
+    <ClInclude Include="src\chess_util.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="src\codec\fen_codec.cpp">
@@ -86,9 +80,6 @@
     <ClCompile Include="src\main.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="src\serial.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
     <ClCompile Include="src\piece_manager.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -115,6 +106,9 @@
     </ClCompile>
     <ClCompile Include="src\uci\uci_manager.cpp">
       <Filter>Source Files\uci</Filter>
+    </ClCompile>
+    <ClCompile Include="src\codec\fen_codec.cpp">
+      <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>
